@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src blob:; script-src 'sha256-3yfwm7SO2kFEtPEk/SKJzxbHzeQqdcAT76hoYXthyl8=' 'sha256-fkia5D5WSsfseajM7jRpznTrHlGg4v4dwxUDYYNHmkI='; style-src 'sha256-clDuCxe/u7DD+ZdX2buuvDl2vsrSpsjJEqS6d9sNwzQ=' 'sha256-q13azcr/O5+1socRbxxbFYNqMbsW8/R5h27wLxAF1iI='; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Europa en familia | Acceso a la guía</title>
+<style>
+:root{--paper:#f7f5ef;--ink:#162646;--navy:#152e68;--muted:#45536c;--line:#d0d9e8;color-scheme:light;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink)}
+[hidden]{display:none!important}
+.entrance{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:1.25rem}
+.card{width:min(100%,27rem);background:white;padding:clamp(1.35rem,5vw,2.4rem);border:1px solid var(--line);border-radius:1.05rem;box-shadow:0 16px 40px #152e6817}
+.brand{font-weight:700;color:var(--navy);margin:0 0 .4rem}
+h1{font:700 clamp(2rem,7vw,2.5rem)/1.13 Georgia,serif;letter-spacing:-.02em;margin:0}
+p{margin:.75rem 0 1.2rem;color:var(--muted)}
+form{display:grid;gap:.8rem}
+label{display:grid;gap:.3rem;font-weight:650}
+input,button{font:inherit;padding:.6rem .75rem;border-radius:.45rem;min-height:2.85rem}
+input{color:var(--ink);background:#fff;border:1px solid #94a2bc;min-width:0;width:100%}
+button{color:#fff;background:var(--navy);border:1px solid var(--navy);cursor:pointer;font-weight:700}
+button:disabled{opacity:.65;cursor:wait}
+input:focus-visible,button:focus-visible{outline:3px solid #6a4de0;outline-offset:3px}
+.status{margin:1rem 0 0;color:#77232a;font-weight:600}
+.status:empty{display:none}
+.guide{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.45rem max(1rem,env(safe-area-inset-right));background:#fff;border-bottom:1px solid var(--line)}
+.tools span{font-weight:700;color:var(--navy)}
+.tools button{min-height:2.15rem;padding:.3rem .65rem}
+iframe{display:block;height:100%;width:100%;border:0}
+</style>
+</head>
+<body>
+<main class="entrance" id="entrada">
+  <section class="card" aria-labelledby="titulo">
+    <p class="brand">Europa en familia</p>
+    <h1 id="titulo">Abrir la guía</h1>
+    <p>Ingresá la clave familiar para consultar el itinerario y los mapas.</p>
+    <form id="acceso">
+      <label>Clave familiar <input id="clave" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
+      <button type="submit" id="abrir">Abrir guía</button>
+    </form>
+    <p class="status" id="estado" aria-live="polite"></p>
+  </section>
+</main>
+<main class="guide" id="guia" hidden>
+  <header class="tools"><span>Guía familiar</span><button type="button" id="cerrar">Cerrar guía</button></header>
+  <iframe id="recorrido" title="Itinerario, reservas y mapas de Europa en familia" allow="clipboard-write"></iframe>
+</main>
+<script>'use strict';
+
+const form = document.querySelector('#acceso');
+const password = document.querySelector('#clave');
+const submit = document.querySelector('#abrir');
+const status = document.querySelector('#estado');
+const entrance = document.querySelector('#entrada');
+const guide = document.querySelector('#guia');
+const frame = document.querySelector('#recorrido');
+const close = document.querySelector('#cerrar');
+const keyPattern = /^[A-Za-z0-9_-]{43}$/;
+const guideRoutes = /^#(?:paris|venecia|florencia|roma|barcelona|madrid)(?:\?dia=\d{2}(?:&plan=orsay)?)?$/;
+let guideUrl;
+
+const message = text => { status.textContent = text; };
+const setBusy = busy => {
+  submit.disabled = busy;
+  form.setAttribute('aria-busy', String(busy));
+};
+const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0));
+
+function lock() {
+  if (!guideUrl) return;
+  frame.removeAttribute('src');
+  URL.revokeObjectURL(guideUrl);
+  guideUrl = undefined;
+  guide.hidden = true;
+  entrance.hidden = false;
+  password.focus();
+  message('');
+}
+
+close.addEventListener('click', lock);
+window.addEventListener('pagehide', lock);
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  if (!window.isSecureContext || !window.crypto?.subtle || !window.DecompressionStream) {
+    message('Abrí la dirección HTTPS con un navegador actualizado para consultar la guía.');
+    return;
+  }
+  const enteredKey = password.value.trim();
+  if (!keyPattern.test(enteredKey)) {
+    message('Pegá la clave familiar completa.');
+    return;
+  }
+  setBusy(true);
+  message('Cargando la guía…');
+  try {
+    const response = await fetch('./guia.cifrada', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+    if (!response.ok) throw new Error('download');
+    const payload = new Uint8Array(await response.arrayBuffer());
+    if (payload.length <= 28 || payload.length > 25 * 1024 * 1024) throw new Error('download');
+
+    const key = await crypto.subtle.importKey('raw', decode(enteredKey), 'AES-GCM', false, ['decrypt']);
+    let bytes;
+    try {
+      bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: payload.subarray(0, 12) }, key, payload.subarray(12));
+    } catch {
+      message('La clave no abrió la guía. Revisá si copiaste todos los caracteres.');
+      return;
+    }
+    const decompressed = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const html = await new Response(decompressed).text();
+    guideUrl = URL.createObjectURL(new Blob([html], { type: 'text/html; charset=utf-8' }));
+    const route = guideRoutes.test(location.hash) ? location.hash : '';
+    frame.src = guideUrl + route;
+    entrance.hidden = true;
+    guide.hidden = false;
+    close.focus();
+    message('');
+  } catch {
+    message('No se pudo cargar la guía. Confirmá que los dos archivos estén publicados y volvé a intentar.');
+  } finally {
+    password.value = '';
+    setBusy(false);
+  }
+});
+</script>
+</body>
+</html>
