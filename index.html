@@ -2,7 +2,7 @@
 <html lang="es-AR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src blob:; script-src 'sha256-2vqQdnQCO+e2HTNLTrj8ZE+HRUFbgengZMiGBwyXhA0=' 'sha256-FoioS2w2Fs2IyHfKdT4dJYuYULwCS+zEuvrfzJkNE6E='; style-src 'sha256-clDuCxe/u7DD+ZdX2buuvDl2vsrSpsjJEqS6d9sNwzQ=' 'sha256-q13azcr/O5+1socRbxxbFYNqMbsW8/R5h27wLxAF1iI='; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src blob:; script-src 'sha256-VRq1aNdjoCsG8ic3QxieKUbCXNaUrpe5jDj7iADVTLM=' 'sha256-AJTUMN6Aqs6iI8ODMM8ERzRkBZAxjpBwD9er3FD68jE='; style-src 'sha256-clDuCxe/u7DD+ZdX2buuvDl2vsrSpsjJEqS6d9sNwzQ=' 'sha256-q13azcr/O5+1socRbxxbFYNqMbsW8/R5h27wLxAF1iI='; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -100,7 +100,7 @@ form.addEventListener('submit', async event => {
   setBusy(true);
   message('Cargando la guía…');
   try {
-    const response = await fetch('./guia.cifrada?v=38144355f880c3d1', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
+    const response = await fetch('./guia.cifrada?v=049ab3952b642c24', { cache: 'no-store', credentials: 'omit', redirect: 'error' });
     if (!response.ok) throw new Error('download');
     const payload = new Uint8Array(await response.arrayBuffer());
     if (payload.length <= 28 || payload.length > 25 * 1024 * 1024) throw new Error('download');
